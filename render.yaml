@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: escrowvault
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --worker-class eventlet -w 1 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: escrowvault-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PYTHON_VERSION
+        value: 3.11.0
+
+databases:
+  - name: escrowvault-db
+    databaseName: escrow_db
+    user: escrow
+    plan: free
