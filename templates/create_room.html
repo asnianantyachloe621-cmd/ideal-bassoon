@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Create Room — EscrowVault{% endblock %}
+{% block content %}
+<div class="form-page">
+  <div class="form-card">
+    <h2 class="form-title">Create Escrow Room</h2>
+    <p class="form-sub">A secure room for buyer and seller to transact.</p>
+    <form method="POST" class="auth-form">
+      <div class="form-group">
+        <label class="form-label">Room Title</label>
+        <input type="text" name="title" class="form-input" placeholder="e.g. iPhone 15 Pro Purchase" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Transaction Amount (Rp)</label>
+        <input type="number" name="amount" class="form-input" placeholder="e.g. 5000000" min="0" step="1000" required>
+        <p class="form-hint">Platform fee: Rp 1,000 will be added to the total.</p>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Create Room</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

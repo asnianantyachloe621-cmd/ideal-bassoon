@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Register — EscrowVault{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-logo">🔐</div>
+      <h1 class="auth-title">Create Account</h1>
+      <p class="auth-sub">Join EscrowVault to transact safely</p>
+    </div>
+    <form method="POST" class="auth-form">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" name="username" class="form-input" placeholder="Choose a username" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" name="email" class="form-input" placeholder="your@email.com" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-input" placeholder="Create a password" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">I am a…</label>
+        <div class="role-picker">
+          <label class="role-option">
+            <input type="radio" name="role" value="buyer" checked>
+            <span class="role-card">
+              <span class="role-icon">🛒</span>
+              <span>Buyer</span>
+            </span>
+          </label>
+          <label class="role-option">
+            <input type="radio" name="role" value="seller">
+            <span class="role-card">
+              <span class="role-icon">📦</span>
+              <span>Seller</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+    </form>
+    <p class="auth-footer">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+  </div>
+</div>
+{% endblock %}

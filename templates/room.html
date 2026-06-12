@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}{{ room.title or 'Room' }} — EscrowVault{% endblock %}
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="room-layout">
+
+  <!-- Left: Transaction Panel -->
+  <aside class="tx-panel">
+    <div class="tx-header">
+      <h2 class="tx-title">{{ room.title or 'Escrow Room' }}</h2>
+      <span class="status-badge status-{{ (tx.status if tx else 'CREATED')|lower|replace('_','-') }}" id="tx-status-badge">
+        {{ tx.status if tx else 'CREATED' }}
+      </span>
+    </div>
+
+    {% if tx %}
+    <div class="tx-breakdown">
+      <div class="tx-row">
+        <span>Item Amount</span>
+        <span class="mono">Rp {{ '{:,.0f}'.format(tx.amount) }}</span>
+      </div>
+      <div class="tx-row">
+        <span>Platform Fee</span>
+        <span class="mono fee">+ Rp {{ '{:,.0f}'.format(tx.fee) }}</span>
+      </div>
+      <div class="tx-row total-row">
+        <span>Buyer Pays</span>
+        <span class="mono total">Rp {{ '{:,.0f}'.format(tx.total) }}</span>
+      </div>
+      <div class="tx-note">Seller receives Rp {{ '{:,.0f}'.format(tx.amount) }} · Platform keeps Rp {{ '{:,.0f}'.format(tx.fee) }}</div>
+    </div>
+
+    <div class="parties">
+      <div class="party">
+        <span class="party-role">🛒 Buyer</span>
+        <span class="party-name">{{ buyer.username if buyer else '—' }}</span>
+      </div>
+      <div class="party">
+        <span class="party-role">📦 Seller</span>
+        <span class="party-name">{{ seller.username if seller else '—' }}</span>
+      </div>
+    </div>
+
+    <!-- Join Key (admin view) -->
+    {% if session.get('role') == 'admin' %}
+    <div class="join-key-box">
+      <label class="form-label">Room Join Key</label>
+      <div class="key-display" onclick="copyKey(this)">
+        <span id="key-text">{{ join_key }}</span>
+        <span class="copy-hint">Click to copy</span>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Status-specific actions -->
+    {% set uid = session.get('user_id') %}
+    {% set is_buyer = room.buyer_id == uid %}
+    {% set is_seller = room.seller_id == uid %}
+
+    {% if tx.status in ('WAITING_PAYMENT', 'REJECTED') and is_buyer %}
+    <div class="action-box">
+      <h4 class="action-title">💳 Payment Instructions</h4>
+      <div class="payment-instructions">
+        <p>Transfer exactly <strong>Rp {{ '{:,.0f}'.format(tx.total) }}</strong> to:</p>
+        <div class="bank-details">
+          <div>Bank: <strong>BCA</strong></div>
+          <div>Account: <strong>1234-5678-9012</strong></div>
+          <div>Name: <strong>EscrowVault Indonesia</strong></div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="openPaymentModal()">Mark Payment Sent</button>
+    </div>
+    {% endif %}
+
+    {% if tx.status == 'ESCROW_HELD' and is_seller and not tx.item_delivered %}
+    <div class="action-box">
+      <h4 class="action-title">📦 Deliver Item</h4>
+      <p class="action-desc">Payment is secured. Please deliver the item to the buyer.</p>
+      <button class="btn btn-primary btn-full" onclick="deliverItem()">Mark Item Delivered</button>
+    </div>
+    {% endif %}
+
+    {% if tx.status == 'ESCROW_HELD' and is_buyer and tx.item_delivered and not tx.item_received %}
+    <div class="action-box">
+      <h4 class="action-title">✅ Confirm Receipt</h4>
+      <p class="action-desc">Seller marked item as delivered. Confirm to release funds.</p>
+      <button class="btn btn-success btn-full" onclick="receiveItem()">Item Received</button>
+    </div>
+    {% endif %}
+
+    {% if tx.status == 'VERIFYING' %}
+    <div class="status-info verifying">
+      <span>⏳ Payment under review by admin…</span>
+    </div>
+    {% endif %}
+
+    {% if tx.status == 'COMPLETED' %}
+    <div class="status-info completed">
+      <span>🎉 Transaction Completed!</span>
+    </div>
+    {% endif %}
+
+    {% if tx.status == 'ESCROW_HELD' and tx.item_delivered and is_buyer %}
+    <!-- already shown above or waiting -->
+    {% endif %}
+
+    {% endif %}{# end if tx #}
+  </aside>
+
+  <!-- Right: Chat -->
+  <section class="chat-section">
+    <div class="chat-header">
+      <span class="chat-room-name"># {{ room.title or 'escrow-room-' + room.id|string }}</span>
+      <span class="chat-participant-count">{{ (1 if room.buyer_id else 0) + (1 if room.seller_id else 0) }} / 2 participants</span>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      {% for msg in messages %}
+      <div class="message {% if msg.is_bot %}msg-bot{% elif msg.user_id == session.get('user_id') %}msg-self{% else %}msg-other{% endif %}">
+        <div class="msg-meta">
+          <span class="msg-author {% if msg.is_bot %}bot-author{% endif %}">{{ msg.username }}</span>
+          <span class="msg-time">{{ msg.timestamp.strftime('%H:%M') }}</span>
+        </div>
+        <div class="msg-bubble {% if msg.is_bot %}bot-bubble{% endif %}">{{ msg.message }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="chat-input-area">
+      <input type="text" id="msg-input" class="chat-input" placeholder="Send a message…" maxlength="1000" autocomplete="off">
+      <button class="btn btn-primary chat-send" onclick="sendMessage()">Send</button>
+    </div>
+  </section>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal-overlay" id="payment-modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Upload Payment Proof</h3>
+      <button class="modal-close" onclick="closePaymentModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Payment Screenshot (JPG/PNG, max 5MB)</label>
+      <input type="file" id="proof-file" class="form-input" accept=".jpg,.jpeg,.png">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Amount Sent (Rp)</label>
+      <input type="number" id="proof-amount" class="form-input" placeholder="{{ tx.total if tx else '' }}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Sender Name</label>
+      <input type="text" id="proof-sender" class="form-input" placeholder="Name on bank account">
+    </div>
+    <div id="upload-error" class="form-error" style="display:none"></div>
+    <button class="btn btn-primary btn-full" onclick="submitPayment()">Submit Payment Proof</button>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ROOM_ID = {{ room.id }};
+const JOIN_KEY = "{{ join_key }}";
+const socket = io();
+
+socket.on("connect", () => {
+  socket.emit("join", { room_id: ROOM_ID });
+});
+
+socket.on("new_message", (data) => {
+  appendMessage(data);
+});
+
+function appendMessage(data) {
+  const container = document.getElementById("chat-messages");
+  const isSelf = data.username === "{{ session.get('username') }}";
+  const isBot = data.is_bot;
+  const div = document.createElement("div");
+  div.className = "message " + (isBot ? "msg-bot" : isSelf ? "msg-self" : "msg-other");
+  div.innerHTML = `
+    <div class="msg-meta">
+      <span class="msg-author ${isBot ? 'bot-author' : ''}">${data.username}</span>
+      <span class="msg-time">${data.timestamp}</span>
+    </div>
+    <div class="msg-bubble ${isBot ? 'bot-bubble' : ''}">${escapeHtml(data.message)}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function sendMessage() {
+  const input = document.getElementById("msg-input");
+  const msg = input.value.trim();
+  if (!msg) return;
+  socket.emit("send_message", { room_id: ROOM_ID, message: msg });
+  input.value = "";
+}
+
+document.getElementById("msg-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") sendMessage();
+});
+
+// Scroll to bottom on load
+document.getElementById("chat-messages").scrollTop = 99999;
+
+function openPaymentModal() {
+  document.getElementById("payment-modal").classList.add("active");
+}
+function closePaymentModal() {
+  document.getElementById("payment-modal").classList.remove("active");
+}
+
+async function submitPayment() {
+  const file = document.getElementById("proof-file").files[0];
+  const amount = document.getElementById("proof-amount").value;
+  const sender = document.getElementById("proof-sender").value.trim();
+  const errEl = document.getElementById("upload-error");
+  if (!file || !amount || !sender) {
+    errEl.textContent = "All fields are required.";
+    errEl.style.display = "block";
+    return;
+  }
+  const fd = new FormData();
+  fd.append("proof_image", file);
+  fd.append("amount", amount);
+  fd.append("sender_name", sender);
+  try {
+    const res = await fetch(`/room/${JOIN_KEY}/mark_payment`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (data.ok) {
+      closePaymentModal();
+      location.reload();
+    } else {
+      errEl.textContent = data.error || "Upload failed.";
+      errEl.style.display = "block";
+    }
+  } catch (e) {
+    errEl.textContent = "Network error.";
+    errEl.style.display = "block";
+  }
+}
+
+async function deliverItem() {
+  if (!confirm("Confirm that you have delivered the item?")) return;
+  const res = await fetch(`/room/${JOIN_KEY}/deliver`, { method: "POST" });
+  const data = await res.json();
+  if (data.ok) location.reload();
+  else alert(data.error || "Error");
+}
+
+async function receiveItem() {
+  if (!confirm("Confirm that you have received the item? This will release funds to the seller.")) return;
+  const res = await fetch(`/room/${JOIN_KEY}/receive`, { method: "POST" });
+  const data = await res.json();
+  if (data.ok) location.reload();
+  else alert(data.error || "Error");
+}
+
+function copyKey(el) {
+  navigator.clipboard.writeText("{{ join_key }}");
+  el.querySelector(".copy-hint").textContent = "Copied!";
+  setTimeout(() => el.querySelector(".copy-hint").textContent = "Click to copy", 2000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — EscrowVault{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Transactions</h1>
+    <p class="page-sub">Manage your escrow rooms and transactions</p>
+  </div>
+  {% if role == 'admin' %}
+  <a href="{{ url_for('create_room') }}" class="btn btn-primary">+ Create Room</a>
+  {% else %}
+  <a href="{{ url_for('join_room_view') }}" class="btn btn-primary">Join Room</a>
+  {% endif %}
+</div>
+
+{% if rooms %}
+<div class="rooms-grid">
+  {% for room in rooms %}
+  <div class="room-card">
+    <div class="room-card-header">
+      <span class="room-title">{{ room.title or 'Escrow Room #' + room.id|string }}</span>
+      <span class="status-badge status-{{ (room.tx_status or 'CREATED')|lower|replace('_','-') }}">
+        {{ room.tx_status or 'CREATED' }}
+      </span>
+    </div>
+    <div class="room-card-body">
+      <div class="room-info-row">
+        <span class="info-label">Buyer</span>
+        <span class="info-val">{{ room.buyer_name or '—' }}</span>
+      </div>
+      <div class="room-info-row">
+        <span class="info-label">Seller</span>
+        <span class="info-val">{{ room.seller_name or '—' }}</span>
+      </div>
+      {% if room.amount %}
+      <div class="room-info-row">
+        <span class="info-label">Amount</span>
+        <span class="info-val mono">Rp {{ '{:,.0f}'.format(room.amount) }}</span>
+      </div>
+      {% endif %}
+      <div class="room-info-row">
+        <span class="info-label">Join Key</span>
+        <span class="info-val key-val">{{ room.join_key[:12] }}…</span>
+      </div>
+    </div>
+    <div class="room-card-footer">
+      <a href="{{ url_for('room_view', join_key=room.join_key) }}" class="btn btn-secondary btn-sm">Open Room →</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📭</div>
+  <h3>No rooms yet</h3>
+  {% if role == 'admin' %}
+  <p>Create a new escrow room to get started.</p>
+  <a href="{{ url_for('create_room') }}" class="btn btn-primary">Create Room</a>
+  {% else %}
+  <p>Join an escrow room using a join key from your admin.</p>
+  <a href="{{ url_for('join_room_view') }}" class="btn btn-primary">Join Room</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

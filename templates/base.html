@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}EscrowVault{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if session.get('user_id') %}
+<nav class="navbar">
+  <div class="nav-brand">
+    <span class="brand-icon">🔐</span>
+    <span class="brand-name">EscrowVault</span>
+  </div>
+  <div class="nav-links">
+    <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint=='dashboard' %}active{% endif %}">Dashboard</a>
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('admin_panel') }}" class="nav-link {% if request.endpoint=='admin_panel' %}active{% endif %}">Admin Panel</a>
+    <a href="{{ url_for('create_room') }}" class="nav-link btn-nav">+ New Room</a>
+    {% else %}
+    <a href="{{ url_for('join_room_view') }}" class="nav-link btn-nav">Join Room</a>
+    {% endif %}
+  </div>
+  <div class="nav-user">
+    <span class="user-badge role-{{ session.get('role') }}">{{ session.get('role','') }}</span>
+    <span class="username">{{ session.get('username') }}</span>
+    <a href="{{ url_for('logout') }}" class="nav-link logout">Logout</a>
+  </div>
+</nav>
+{% endif %}
+
+<main class="main-content">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+    <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Join Room — EscrowVault{% endblock %}
+{% block content %}
+<div class="form-page">
+  <div class="form-card">
+    <h2 class="form-title">Join Escrow Room</h2>
+    <p class="form-sub">Enter the join key provided by the admin.</p>
+    <form method="POST" class="auth-form">
+      <div class="form-group">
+        <label class="form-label">Join Key</label>
+        <input type="text" name="join_key" class="form-input mono" placeholder="Paste your join key here" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Join Room</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

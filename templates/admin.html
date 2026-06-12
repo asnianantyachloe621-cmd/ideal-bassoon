@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — EscrowVault{% endblock %}
+{% block content %}
+<div class="admin-layout">
+  <div class="page-header">
+    <h1 class="page-title">Admin Dashboard</h1>
+    <a href="{{ url_for('create_room') }}" class="btn btn-primary">+ Create Room</a>
+  </div>
+
+  <!-- Verifying tab -->
+  <div class="admin-section">
+    <h2 class="section-title">
+      🔍 Pending Verification
+      <span class="badge-count">{{ verifying|length }}</span>
+    </h2>
+    {% if verifying %}
+    <div class="admin-cards">
+      {% for tx in verifying %}
+      <div class="admin-card verifying-card">
+        <div class="admin-card-header">
+          <span class="room-title">{{ tx.title or 'Room #' + tx.room_id|string }}</span>
+          <span class="status-badge status-verifying">VERIFYING</span>
+        </div>
+        <div class="admin-card-body">
+          <div class="admin-info-grid">
+            <div><span class="info-label">Buyer</span><span>{{ tx.buyer_name or '—' }}</span></div>
+            <div><span class="info-label">Seller</span><span>{{ tx.seller_name or '—' }}</span></div>
+            <div><span class="info-label">Amount</span><span class="mono">Rp {{ '{:,.0f}'.format(tx.amount) }}</span></div>
+            <div><span class="info-label">Total</span><span class="mono">Rp {{ '{:,.0f}'.format(tx.total) }}</span></div>
+            {% if tx.proof_amount %}
+            <div><span class="info-label">Proof Amount</span><span class="mono">Rp {{ '{:,.0f}'.format(tx.proof_amount) }}</span></div>
+            {% endif %}
+            {% if tx.proof_sender %}
+            <div><span class="info-label">Sender</span><span>{{ tx.proof_sender }}</span></div>
+            {% endif %}
+          </div>
+          {% if tx.proof_image %}
+          <div class="proof-preview">
+            <p class="info-label">Payment Proof</p>
+            <a href="{{ url_for('static', filename='uploads/' + tx.proof_image) }}" target="_blank">
+              <img src="{{ url_for('static', filename='uploads/' + tx.proof_image) }}" class="proof-img" alt="Payment proof">
+            </a>
+          </div>
+          {% endif %}
+        </div>
+        <div class="admin-card-footer">
+          <form method="POST" action="{{ url_for('confirm_payment', room_id=tx.room_id) }}" style="display:inline">
+            <button class="btn btn-success">✅ Confirm Payment</button>
+          </form>
+          <form method="POST" action="{{ url_for('reject_payment', room_id=tx.room_id) }}" style="display:inline">
+            <button class="btn btn-danger" onclick="return confirm('Reject this payment?')">❌ Reject Payment</button>
+          </form>
+          <a href="{{ url_for('room_view', join_key=tx.join_key) }}" class="btn btn-secondary">Open Room</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state small">
+      <p>No transactions pending verification.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- All transactions -->
+  <div class="admin-section">
+    <h2 class="section-title">📋 All Transactions</h2>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Buyer</th>
+            <th>Seller</th>
+            <th>Amount</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in all_tx %}
+          <tr>
+            <td>{{ tx.title or 'Room #' + tx.room_id|string }}</td>
+            <td>{{ tx.buyer_name or '—' }}</td>
+            <td>{{ tx.seller_name or '—' }}</td>
+            <td class="mono">{% if tx.amount %}Rp {{ '{:,.0f}'.format(tx.amount) }}{% else %}—{% endif %}</td>
+            <td class="mono">{% if tx.total %}Rp {{ '{:,.0f}'.format(tx.total) }}{% else %}—{% endif %}</td>
+            <td><span class="status-badge status-{{ tx.status|lower|replace('_','-') }}">{{ tx.status }}</span></td>
+            <td><a href="{{ url_for('room_view', join_key=tx.join_key) }}" class="btn btn-secondary btn-sm">View</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Logs -->
+  <div class="admin-section">
+    <h2 class="section-title">📜 Recent Logs</h2>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>Room</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="mono small">{{ log.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ log.username or 'System' }}</td>
+            <td>{{ log.action }}</td>
+            <td>{{ log.room_id or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
